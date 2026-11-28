@@ -1,0 +1,8 @@
+{
+  "appId": "com.practica.cinecloud",
+  "appName": "CineCloud",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}

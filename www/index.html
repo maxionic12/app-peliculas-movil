@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CineCloud App</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- PANTALLA 1: LOGIN / REGISTRO -->
+    <section id="view-login" class="view active">
+        <div class="login-box">
+            <div class="logo-big">CINECLOUD</div>
+            <p class="subtitle">Catálogo de Películas en la Nube</p>
+
+            <div class="field">
+                <label>URL de tu API (IP de tu laptop)</label>
+                <input type="text" id="api-url" value="http://192.168.1.15:8000">
+            </div>
+            <div class="field">
+                <label>Usuario</label>
+                <input type="text" id="login-user" placeholder="Ej. noe">
+            </div>
+            <div class="field">
+                <label>Contraseña</label>
+                <input type="password" id="login-pass" placeholder="••••••">
+            </div>
+
+            <button class="btn-primary full" onclick="hacerLogin()">Iniciar Sesión</button>
+            <button class="btn-outline full" onclick="hacerRegistro()">Crear Cuenta Nueva</button>
+        </div>
+    </section>
+
+    <!-- PANTALLA 2: INICIO Y LISTADO -->
+    <section id="view-home" class="view">
+        <header class="app-bar">
+            <div>
+                <span class="app-title">🎬 CineCloud</span>
+                <small id="saludo-usuario" style="display:block; font-size:0.75rem; opacity:0.85;"></small>
+            </div>
+            <button class="btn-icon" onclick="cerrarSesion()">Salir</button>
+        </header>
+
+        <div class="content">
+            <div class="search-box">
+                <input type="text" id="busqueda-genero" placeholder="Buscar por género (ej. Acción)...">
+                <button class="btn-primary" onclick="cargarPeliculas()">Buscar</button>
+            </div>
+
+            <div id="lista-peliculas" class="movie-list"></div>
+        </div>
+
+        <button class="fab" onclick="abrirFormularioCrear()">+</button>
+    </section>
+
+    <!-- PANTALLA 3: DETALLE DE PELÍCULA -->
+    <section id="view-detail" class="view">
+        <header class="app-bar">
+            <button class="btn-icon" onclick="mostrarVista('view-home')">← Volver</button>
+            <span class="app-title">Detalle</span>
+            <span></span>
+        </header>
+
+        <div class="content" id="detalle-contenido"></div>
+    </section>
+
+    <!-- PANTALLA 4: AGREGAR / EDITAR -->
+    <section id="view-form" class="view">
+        <header class="app-bar">
+            <button class="btn-icon" onclick="mostrarVista('view-home')">← Cancelar</button>
+            <span class="app-title" id="form-titulo">Nueva Película</span>
+            <span></span>
+        </header>
+
+        <div class="content">
+            <div class="card">
+                <input type="hidden" id="peli-id">
+                <div class="field">
+                    <label>Título</label>
+                    <input type="text" id="peli-titulo" placeholder="Ej. Avatar">
+                </div>
+                <div class="field">
+                    <label>Director</label>
+                    <input type="text" id="peli-director" placeholder="Ej. James Cameron">
+                </div>
+                <div class="field">
+                    <label>Género</label>
+                    <input type="text" id="peli-genero" placeholder="Ej. Ciencia Ficción">
+                </div>
+                <div class="field">
+                    <label>Año (1888 - 2030)</label>
+                    <input type="number" id="peli-anio" placeholder="2009">
+                </div>
+                <div class="field">
+                    <label>Calificación (0 - 10)</label>
+                    <input type="number" step="0.1" id="peli-calificacion" placeholder="7.9">
+                </div>
+                <button class="btn-primary full" onclick="guardarPelicula()">Guardar en la Nube</button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        let peliculaActual = null;
+
+        function getApiUrl() {
+            return document.getElementById("api-url").value.trim().replace(/\/$/, "");
+        }
+
+        function mostrarVista(idVista) {
+            document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+            document.getElementById(idVista).classList.add("active");
+            window.scrollTo(0, 0);
+        }
+
+        async function hacerLogin() {
+            const username = document.getElementById("login-user").value.trim();
+            const password = document.getElementById("login-pass").value.trim();
+            if (!username || !password) return alert("Llena usuario y contraseña.");
+
+            try {
+                const res = await fetch(`${getApiUrl()}/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert(data.detail || "Error al iniciar sesión");
+
+                document.getElementById("saludo-usuario").innerText = "Hola, " + data.username;
+                mostrarVista("view-home");
+                cargarPeliculas();
+            } catch (e) {
+                alert("No se pudo conectar a la API. Revisa la IP y que uvicorn esté corriendo con --host 0.0.0.0");
+            }
+        }
+
+        async function hacerRegistro() {
+            const username = document.getElementById("login-user").value.trim();
+            const password = document.getElementById("login-pass").value.trim();
+            if (!username || !password) return alert("Escribe usuario y contraseña para registrarte.");
+
+            try {
+                const res = await fetch(`${getApiUrl()}/registro`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert(data.detail || "Error al registrar");
+                alert("Cuenta creada. Ahora pulsa Iniciar Sesión.");
+            } catch (e) {
+                alert("No se pudo conectar a la API.");
+            }
+        }
+
+        function cerrarSesion() {
+            document.getElementById("login-pass").value = "";
+            mostrarVista("view-login");
+        }
+
+        async function cargarPeliculas() {
+            const genero = document.getElementById("busqueda-genero").value.trim();
+            const url = genero
+                ? `${getApiUrl()}/peliculas?genero=${encodeURIComponent(genero)}`
+                : `${getApiUrl()}/peliculas`;
+
+            const lista = document.getElementById("lista-peliculas");
+            lista.innerHTML = "<p class='empty'>Cargando desde la nube...</p>";
+
+            try {
+                const res = await fetch(url);
+                const peliculas = await res.json();
+                lista.innerHTML = "";
+
+                if (peliculas.length === 0) {
+                    lista.innerHTML = "<p class='empty'>No se encontraron películas.</p>";
+                    return;
+                }
+
+                peliculas.forEach(p => {
+                    const card = document.createElement("div");
+                    card.className = "movie-item";
+                    card.onclick = () => verDetalle(p);
+                    card.innerHTML = `
+                        <div class="movie-info">
+                            <span class="tag">${p.genero}</span>
+                            <h3>${p.titulo}</h3>
+                            <p>${p.director} • ${p.anio}</p>
+                        </div>
+                        <div class="rating-pill">★ ${p.calificacion}</div>
+                    `;
+                    lista.appendChild(card);
+                });
+            } catch (e) {
+                lista.innerHTML = "<p class='empty'>Error de conexión con la API.</p>";
+            }
+        }
+
+        function verDetalle(p) {
+            peliculaActual = p;
+            document.getElementById("detalle-contenido").innerHTML = `
+                <div class="detail-banner">
+                    <span class="tag">${p.genero}</span>
+                    <h2>${p.titulo}</h2>
+                    <div class="detail-rating">★ ${p.calificacion} / 10</div>
+                </div>
+                <div class="card">
+                    <p class="detail-row"><strong>Director:</strong> ${p.director}</p>
+                    <p class="detail-row"><strong>Año de estreno:</strong> ${p.anio}</p>
+                    <p class="detail-row"><strong>ID Cloud:</strong> <small>${p.id}</small></p>
+                    <div class="detail-actions">
+                        <button class="btn-primary full" onclick="abrirFormularioEditar()">Editar Película</button>
+                        <button class="btn-danger full" onclick="eliminarPelicula('${p.id}')">Eliminar</button>
+                    </div>
+                </div>
+            `;
+            mostrarVista("view-detail");
+        }
+
+        function abrirFormularioCrear() {
+            document.getElementById("form-titulo").innerText = "Nueva Película";
+            document.getElementById("peli-id").value = "";
+            ["peli-titulo", "peli-director", "peli-genero", "peli-anio", "peli-calificacion"]
+                .forEach(id => document.getElementById(id).value = "");
+            mostrarVista("view-form");
+        }
+
+        function abrirFormularioEditar() {
+            const p = peliculaActual;
+            document.getElementById("form-titulo").innerText = "Editar Película";
+            document.getElementById("peli-id").value = p.id;
+            document.getElementById("peli-titulo").value = p.titulo;
+            document.getElementById("peli-director").value = p.director;
+            document.getElementById("peli-genero").value = p.genero;
+            document.getElementById("peli-anio").value = p.anio;
+            document.getElementById("peli-calificacion").value = p.calificacion;
+            mostrarVista("view-form");
+        }
+
+        async function guardarPelicula() {
+            const id = document.getElementById("peli-id").value;
+            const body = {
+                titulo: document.getElementById("peli-titulo").value.trim(),
+                director: document.getElementById("peli-director").value.trim(),
+                genero: document.getElementById("peli-genero").value.trim(),
+                anio: parseInt(document.getElementById("peli-anio").value),
+                calificacion: parseFloat(document.getElementById("peli-calificacion").value)
+            };
+
+            const url = id ? `${getApiUrl()}/peliculas/${id}` : `${getApiUrl()}/peliculas`;
+            const method = id ? "PUT" : "POST";
+
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+
+            if (!res.ok) return alert("Revisa los campos (Año 1888-2030, Calificación 0-10).");
+            mostrarVista("view-home");
+            cargarPeliculas();
+        }
+
+        async function eliminarPelicula(id) {
+            if (!confirm("¿Eliminar esta película?")) return;
+            await fetch(`${getApiUrl()}/peliculas/${id}`, { method: "DELETE" });
+            mostrarVista("view-home");
+            cargarPeliculas();
+        }
+    </script>
+</body>
+</html>
